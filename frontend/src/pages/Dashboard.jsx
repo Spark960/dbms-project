@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { User, Trash2, GraduationCap, X, Edit3, ClipboardList, Search, Filter, LineChart, UserPlus } from 'lucide-react';
+import { User, Trash2, GraduationCap, X, Edit3, ClipboardList, Search, Filter, LineChart, UserPlus, History } from 'lucide-react';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend } from 'chart.js';
 import { Line, Bar } from 'react-chartjs-2';
 
@@ -27,6 +27,9 @@ export default function Dashboard() {
   const [showAddStudent, setShowAddStudent] = useState(false);
   const [newStudent, setNewStudent] = useState({ id: '', firstName: '', lastName: '', branch: 'CSE', year: new Date().getFullYear() });
 
+  const [showAuditLogs, setShowAuditLogs] = useState(false);
+  const [auditLogs, setAuditLogs] = useState([]);
+
   const fetchData = async () => {
     try {
       const [st, dt, anl] = await Promise.all([
@@ -44,17 +47,17 @@ export default function Dashboard() {
 
   // Compute Gaussian Bell Curve Map based on live DB CGPAs
   const buildGaussianTelemetry = () => {
-     let bins = { '0-40':0, '40-50':0, '50-60':0, '60-70':0, '70-80':0, '80-90':0, '90-100':0 };
+     let bins = { '0-4.0':0, '4.0-5.0':0, '5.0-6.0':0, '6.0-7.0':0, '7.0-8.0':0, '8.0-9.0':0, '9.0-10':0 };
      students.forEach(s => {
         let cgpa = s.CGPA === null ? 0 : parseFloat(s.CGPA);
         if(cgpa === 0) return; 
-        if(cgpa < 40) bins['0-40']++;
-        else if(cgpa < 50) bins['40-50']++;
-        else if(cgpa < 60) bins['50-60']++;
-        else if(cgpa < 70) bins['60-70']++;
-        else if(cgpa < 80) bins['70-80']++;
-        else if(cgpa < 90) bins['80-90']++;
-        else bins['90-100']++;
+        if(cgpa < 4.0) bins['0-4.0']++;
+        else if(cgpa < 5.0) bins['4.0-5.0']++;
+        else if(cgpa < 6.0) bins['5.0-6.0']++;
+        else if(cgpa < 7.0) bins['6.0-7.0']++;
+        else if(cgpa < 8.0) bins['7.0-8.0']++;
+        else if(cgpa < 9.0) bins['8.0-9.0']++;
+        else bins['9.0-10']++;
      });
      return bins;
   };
@@ -131,10 +134,18 @@ export default function Dashboard() {
       } catch(err) { alert(err.response?.data?.error || "Registration failed. ID might be duplicated."); }
   }
 
+  const openAuditLogs = async () => {
+      try {
+          const { data } = await axios.get('http://localhost:3000/api/audit-logs');
+          setAuditLogs(data);
+          setShowAuditLogs(true);
+      } catch (e) { alert('Failed to load audit logs'); }
+  };
+
   const generateCgpaClass = (cgpa) => {
     if (cgpa === null || isNaN(cgpa)) return 'bg-slate-100/50 text-slate-600 border border-slate-200';
-    return cgpa >= 80 ? 'bg-gradient-to-r from-emerald-400 to-emerald-500 text-white shadow-sm' 
-         : cgpa >= 60 ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-white shadow-sm' 
+    return cgpa >= 8.0 ? 'bg-gradient-to-r from-emerald-400 to-emerald-500 text-white shadow-sm' 
+         : cgpa >= 6.0 ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-white shadow-sm' 
          : 'bg-gradient-to-r from-rose-400 to-rose-500 text-white shadow-sm';
   }
 
@@ -144,10 +155,10 @@ export default function Dashboard() {
       
       const cgpa = s.CGPA === null ? 0 : parseFloat(s.CGPA);
       let matchesFilter = true;
-      if (cgpaFilter === 'A') matchesFilter = cgpa >= 90;
-      else if (cgpaFilter === 'B') matchesFilter = cgpa >= 80 && cgpa < 90;
-      else if (cgpaFilter === 'C') matchesFilter = cgpa >= 70 && cgpa < 80;
-      else if (cgpaFilter === 'FAIL') matchesFilter = cgpa < 60 && cgpa !== 0; // Don't flag explicitly ungraded 
+      if (cgpaFilter === 'A') matchesFilter = cgpa >= 9.0;
+      else if (cgpaFilter === 'B') matchesFilter = cgpa >= 8.0 && cgpa < 9.0;
+      else if (cgpaFilter === 'C') matchesFilter = cgpa >= 7.0 && cgpa < 8.0;
+      else if (cgpaFilter === 'FAIL') matchesFilter = cgpa < 6.0 && cgpa !== 0; // Don't flag explicitly ungraded 
       
       return matchesSearch && matchesFilter;
   });
@@ -175,8 +186,8 @@ export default function Dashboard() {
         </div>
         <div className="bg-white p-7 rounded-2xl border border-slate-200/60 shadow-sm flex flex-col relative overflow-hidden group hover:shadow-md transition-shadow">
           <div className="absolute -right-6 -top-6 bg-amber-50 w-24 h-24 rounded-full group-hover:scale-110 transition-transform"/>
-          <span className="text-slate-500 text-xs font-bold uppercase tracking-widest mb-2 z-10">University Avg</span>
-          <span className="text-4xl font-extrabold text-amber-500 z-10">{stats.University_Average || 0}%</span>
+          <span className="text-slate-500 text-xs font-bold uppercase tracking-widest mb-2 z-10">University CGPA</span>
+          <span className="text-4xl font-extrabold text-amber-500 z-10">{stats.University_Average || 0}</span>
         </div>
       </div>
 
@@ -193,7 +204,7 @@ export default function Dashboard() {
                         plugins: { legend: { position: 'bottom' } }, 
                         scales: { 
                             y: { beginAtZero: true, title: { display: true, font: { weight: 'bold' }, text: 'Number of Students' } },
-                            x: { title: { display: true, font: { weight: 'bold' }, text: 'Performance Range (%)' } }
+                            x: { title: { display: true, font: { weight: 'bold' }, text: 'Performance Range (10-Point)' } }
                         } 
                     }} 
                 />
@@ -242,12 +253,15 @@ export default function Dashboard() {
                   className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                    <option value="ALL">All Averages</option>
-                   <option value="A">&gt;= 90% (Distinction)</option>
-                   <option value="B">80% - 89% (High)</option>
-                   <option value="C">70% - 79% (Standard)</option>
-                   <option value="FAIL">&lt; 60% (At Risk)</option>
+                   <option value="A">&gt;= 9.0 (Distinction)</option>
+                   <option value="B">8.0 - 8.9 (High)</option>
+                   <option value="C">7.0 - 7.9 (Standard)</option>
+                   <option value="FAIL">&lt; 6.0 (At Risk)</option>
                 </select>
              </div>
+             <button onClick={openAuditLogs} className="bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold px-4 py-2.5 rounded-lg text-sm flex items-center gap-2 transition-all shadow-sm">
+                 <History size={16}/> Audit Logs
+             </button>
              <button onClick={() => setShowAddStudent(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-lg text-sm flex items-center gap-2 shadow-sm transition-all hover:shadow-md">
                  <UserPlus size={16}/> Publish New Record
              </button>
@@ -277,7 +291,7 @@ export default function Dashboard() {
                   <td className="px-8 py-5 text-slate-500"><span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold">{s.Branch}</span></td>
                   <td className="px-8 py-5">
                     <span className={`px-4 py-1.5 rounded-full text-xs font-bold tracking-wide ${generateCgpaClass(s.CGPA)}`}>
-                       {s.CGPA === null ? 'Ungraded' : s.CGPA + '%'}
+                       {s.CGPA === null ? 'Ungraded' : s.CGPA}
                     </span>
                     <span className="text-xs text-slate-400 ml-3 font-medium">({s.Courses_Enrolled} Enrolled)</span>
                   </td>
@@ -432,6 +446,43 @@ export default function Dashboard() {
               </div>
             </div>
         </div>
+      )}
+
+      {/* Audit Logs Modal */}
+      {showAuditLogs && (
+          <div className="fixed inset-0 bg-slate-900/60 flex justify-center items-center z-[70] backdrop-blur-sm transition-all duration-300">
+             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-8 relative flex flex-col max-h-[80vh] animate-in fade-in zoom-in-95 duration-200 border-t-8 border-rose-600">
+                <div className="flex justify-between items-center mb-6">
+                   <div>
+                     <h3 className="text-2xl font-extrabold text-slate-800 tracking-tight">Audit Log</h3>
+                     <p className="text-slate-500 text-sm mt-1">Historically tracking destroyed records mapped via Matrix Bypass.</p>
+                   </div>
+                   <button onClick={() => setShowAuditLogs(false)} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex justify-center items-center transition"><X size={18}/></button>
+                </div>
+                <div className="overflow-y-auto flex-1 border border-slate-100 rounded-xl">
+                    <table className="w-full text-left text-sm">
+                        <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 uppercase tracking-widest text-xs">
+                           <tr>
+                               <th className="px-5 py-4 font-semibold">Track ID</th>
+                               <th className="px-5 py-4 font-semibold">Audit Record</th>
+                               <th className="px-5 py-4 font-semibold">Timestamp Detail</th>
+                           </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-50">
+                           {auditLogs.length === 0 ? (
+                               <tr><td colSpan="3" className="text-center py-10 text-slate-400 italic">No historical destructive records logged.</td></tr>
+                           ) : auditLogs.map(log => (
+                               <tr key={log.Deleted_Student_ID} className="hover:bg-slate-50/50">
+                                   <td className="px-5 py-4 font-medium text-slate-400">{log.Deleted_Student_ID}</td>
+                                   <td className="px-5 py-4 font-bold text-rose-700">{log.Audit_Detail}</td>
+                                   <td className="px-5 py-4 text-slate-500 text-xs font-mono">{log.Timestamp}</td>
+                               </tr>
+                           ))}
+                        </tbody>
+                    </table>
+                </div>
+             </div>
+          </div>
       )}
 
     </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Book, Users, LayoutList, ChevronRight, X, SlidersHorizontal, PlusSquare } from 'lucide-react';
+import { Book, Users, LayoutList, ChevronRight, X, SlidersHorizontal, PlusSquare, Trash2 } from 'lucide-react';
 
 export default function CourseHub() {
   const [courses, setCourses] = useState([]);
@@ -81,6 +81,16 @@ export default function CourseHub() {
       } catch (e) { alert(e.response?.data?.error || 'Validation error'); }
   }
 
+  const handleDeleteCourse = async () => {
+      if(!window.confirm(`Are you sure you want to permanently delete ${selectedCourse.Course_Name}? This will cascade and delete all related assessments and grades.`)) return;
+      try {
+          await axios.delete(`http://localhost:3000/api/courses/${selectedCourse.Course_ID}`);
+          setSelectedCourse(null);
+          fetchCourses();
+          alert('Course successfully deleted.');
+      } catch(e) { alert(e.response?.data?.error || 'Failed to delete course'); }
+  };
+
   return (
     <div className="p-10 h-full flex flex-col bg-slate-50 min-h-0 relative">
       <header className="mb-10 border-b border-slate-200 pb-6 flex justify-between items-end">
@@ -130,10 +140,17 @@ export default function CourseHub() {
             <div className="flex flex-col h-full bg-slate-50/50">
               <div className="p-8 border-b border-slate-200 bg-white relative overflow-hidden">
                 <div className="absolute right-0 top-0 w-64 h-64 bg-indigo-50 rounded-full blur-3xl opacity-60 -translate-y-1/2 translate-x-1/4 pointer-events-none"/>
-                <h2 className="text-3xl font-extrabold text-slate-800 tracking-tight z-10 relative">{selectedCourse.Course_Name}</h2>
-                <div className="flex items-center gap-3 mt-3 text-sm font-bold text-indigo-600 z-10 relative">
-                  <span className="bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-lg">Code: {selectedCourse.Course_ID}</span>
-                  <span className="bg-emerald-50 border border-emerald-100 px-3 py-1 text-emerald-700 rounded-lg">{selectedCourse.Credits} Credits</span>
+                <div className="flex justify-between items-start z-10 relative">
+                  <div>
+                    <h2 className="text-3xl font-extrabold text-slate-800 tracking-tight">{selectedCourse.Course_Name}</h2>
+                    <div className="flex items-center gap-3 mt-3 text-sm font-bold text-indigo-600">
+                      <span className="bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-lg">Code: {selectedCourse.Course_ID}</span>
+                      <span className="bg-emerald-50 border border-emerald-100 px-3 py-1 text-emerald-700 rounded-lg">{selectedCourse.Credits} Credits</span>
+                    </div>
+                  </div>
+                  <button onClick={handleDeleteCourse} className="text-rose-600 font-bold bg-rose-50 hover:bg-rose-600 hover:text-white transition-all px-4 py-2 rounded-lg text-sm flex items-center gap-2 shadow-sm border border-rose-100 hover:border-rose-600">
+                    <Trash2 size={16}/> Delete Course
+                  </button>
                 </div>
               </div>
 

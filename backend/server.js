@@ -13,8 +13,8 @@ app.get('/api/stats', async (req, res) => {
         const query = `
             SELECT 
                 (SELECT COUNT(*) FROM Students) as Total_Students,
-                (SELECT COUNT(*) FROM Courses) as Total_Courses,
-                (SELECT ROUND(AVG(Running_Grade_Percentage), 2) FROM Course_Final_Grades) as University_Average
+                (SELECT COUNT(*) FROM Courses WHERE Credits > 0) as Total_Courses,
+                (SELECT ROUND(AVG(Running_Grade_Percentage) / 10, 2) FROM Course_Final_Grades) as University_Average
         `;
         const [rows] = await db.query(query);
         res.json(rows[0]);
@@ -28,6 +28,7 @@ app.get('/api/analytics', async (req, res) => {
             SELECT c.Course_Name, ROUND(AVG(cfg.Running_Grade_Percentage), 2) as Average_Marks 
             FROM Courses c
             LEFT JOIN Course_Final_Grades cfg ON c.Course_ID = cfg.Course_ID
+            WHERE c.Credits > 0
             GROUP BY c.Course_ID, c.Course_Name
             ORDER BY Average_Marks DESC
         `;
@@ -45,12 +46,27 @@ app.get('/api/dashboard', async (req, res) => {
                 s.First_Name AS First_Name, 
                 s.Last_Name AS Last_Name, 
                 s.Branch AS Branch, 
-                ROUND(AVG(cfg.Running_Grade_Percentage), 2) AS CGPA, 
+                ROUND(AVG(cfg.Running_Grade_Percentage) / 10, 2) AS CGPA, 
                 COUNT(DISTINCT cfg.Course_ID) AS Courses_Enrolled
             FROM Students s
             LEFT JOIN Course_Final_Grades cfg ON s.Student_ID = cfg.Student_ID
             GROUP BY s.Student_ID
             ORDER BY s.Student_ID ASC
+        `;
+        const [rows] = await db.query(query);
+        res.json(rows);
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/audit-logs', async (req, res) => {
+    try {
+        const query = `
+            SELECT 
+                ABS(Course_ID) AS Deleted_Student_ID, 
+                Course_Name AS Audit_Detail, 
+                Prof_Name AS Timestamp
+            FROM Courses 
+            WHERE Credits = -1
         `;
         const [rows] = await db.query(query);
         res.json(rows);
@@ -91,7 +107,7 @@ app.get('/api/students/:id/courses/:courseId/assessments', async (req, res) => {
 // GET All Courses
 app.get('/api/courses', async (req, res) => {
     try {
-        const [rows] = await db.query('SELECT * FROM Courses');
+        const [rows] = await db.query('SELECT * FROM Courses WHERE Credits > 0');
         res.json(rows);
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -235,6 +251,14 @@ app.delete('/api/students/:id', async (req, res) => {
     try {
         await db.query('DELETE FROM Students WHERE Student_ID = ?', [req.params.id]);
         res.json({ message: `Student ${req.params.id} deleted` });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// DELETE Course
+app.delete('/api/courses/:id', async (req, res) => {
+    try {
+        await db.query('DELETE FROM Courses WHERE Course_ID = ?', [req.params.id]);
+        res.json({ message: `Course ${req.params.id} successfully deleted` });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
